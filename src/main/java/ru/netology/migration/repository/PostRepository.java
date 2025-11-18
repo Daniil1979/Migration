@@ -13,12 +13,14 @@ public class PostRepository {
     private final AtomicLong idCounter = new AtomicLong(1);
 
     public List<Post> all() {
-        return posts.values().stream().collect(Collectors.toList());
+        return posts.values().stream()
+                .filter(post -> !post.isRemoved())
+                .collect(Collectors.toList());
     }
 
     public Post getById(long id) {
         final Post post = posts.get(id);
-        if (post == null) {
+        if (post == null || post.isRemoved()) {
             throw new NotFoundException("Post with id=" + id + " not found");
         }
         return post;
@@ -28,19 +30,25 @@ public class PostRepository {
         if (post.getId() == 0) {
             long newId = idCounter.getAndIncrement();
             post.setId(newId);
+            post.setRemoved(false);
             posts.put(newId, post);
         } else {
-            if (!posts.containsKey(post.getId())) {
-                throw new NotFoundException("Post with id=" + post.getId() + " does not exist");
+            final Post existing = posts.get(post.getId());
+            if (existing == null || existing.isRemoved()) {
+                throw new NotFoundException("Post with id=" + post.getId() + " does not exist or is deleted");
             }
-            posts.put(post.getId(), post);
+            existing.setContent(post.getContent());
+            posts.put(existing.getId(), existing);
+            return existing;
         }
         return post;
     }
 
     public void removeById(long id) {
-        if (posts.remove(id) == null) {
+        final Post post = posts.get(id);
+        if (post == null || post.isRemoved()) {
             throw new NotFoundException("Post with id=" + id + " not found");
         }
+        post.setRemoved(true);
     }
 }
